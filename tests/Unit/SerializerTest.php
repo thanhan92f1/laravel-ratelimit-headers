@@ -156,6 +156,7 @@ class SerializerTest extends TestCase
     {
         $this->expectException(SerializationException::class);
 
+        // @phpstan-ignore argument.type
         Serializer::parameters(['1' => 1]);
     }
 

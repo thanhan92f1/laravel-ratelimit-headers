@@ -13,6 +13,7 @@ use LaravelRateLimitHeaders\RateLimitFields;
 use LaravelRateLimitHeaders\ServiceLimit;
 use stdClass;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 /**
  * Drop-in replacement for Laravel's ThrottleRequests middleware that also
@@ -112,12 +113,14 @@ class ThrottleRequestsWithRateLimitHeaders extends ThrottleRequests
 
         try {
             $response = parent::handleRequest($request, $next, $limits);
-        } catch (ThrottleRequestsException $e) {
-            $e->setHeaders($this->withFields($e->getHeaders(), $limits, $name));
-
-            throw $e;
-        } catch (HttpResponseException $e) {
-            $this->addFieldsToResponse($e->getResponse(), $limits, $name);
+        } catch (Throwable $e) {
+            // The parent throws ThrottleRequestsException for Laravel's own
+            // 429, or HttpResponseException when Limit::response() is used.
+            if ($e instanceof ThrottleRequestsException) {
+                $e->setHeaders($this->withFields($e->getHeaders(), $limits, $name));
+            } elseif ($e instanceof HttpResponseException) {
+                $this->addFieldsToResponse($e->getResponse(), $limits, $name);
+            }
 
             throw $e;
         }

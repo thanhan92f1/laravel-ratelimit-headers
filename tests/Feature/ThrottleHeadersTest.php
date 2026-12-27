@@ -63,11 +63,11 @@ class ThrottleHeadersTest extends TestCase
 
     public function test_the_throttle_alias_is_replaced(): void
     {
-        $router = $this->app->make(Router::class);
+        $router = app(Router::class);
 
         $this->assertSame(ThrottleRequestsWithRateLimitHeaders::class, $router->getMiddleware()['throttle']);
 
-        $this->app->make(HttpKernel::class);
+        app(HttpKernel::class);
 
         $this->assertSame(ThrottleRequestsWithRateLimitHeaders::class, $router->getMiddleware()['throttle']);
     }
@@ -383,6 +383,7 @@ class ThrottleHeadersTest extends TestCase
 
     public function test_after_callback_limits_only_count_matching_responses(): void
     {
+        // @phpstan-ignore function.alreadyNarrowedType
         if (! method_exists(Limit::class, 'after')) {
             $this->markTestSkipped('Limit::after() needs Laravel 12.');
         }
@@ -433,6 +434,9 @@ class ThrottleHeadersTest extends TestCase
         return [$matches[1], $matches[2]];
     }
 
+    /**
+     * @return TestResponse<Response>
+     */
     private function fromIp(string $ip, string $uri): TestResponse
     {
         return $this->call('GET', $uri, [], [], [], ['REMOTE_ADDR' => $ip]);

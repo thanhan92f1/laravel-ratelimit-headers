@@ -1,0 +1,60 @@
+{
+  "name": "thanhan92f1/laravel-ratelimit-headers",
+  "description": "IETF RateLimit and RateLimit-Policy header fields (draft-ietf-httpapi-ratelimit-headers) for Laravel's throttle middleware and named rate limiters.",
+  "type": "library",
+  "license": "MIT",
+  "keywords": ["laravel", "rate-limiting", "ratelimit", "throttle", "http-headers", "ietf", "structured-fields", "rfc9651", "middleware", "api"],
+  "homepage": "https://github.com/thanhan92f1/laravel-ratelimit-headers",
+  "support": {
+    "issues": "https://github.com/thanhan92f1/laravel-ratelimit-headers/issues",
+    "source": "https://github.com/thanhan92f1/laravel-ratelimit-headers"
+  },
+  "authors": [
+    {
+      "name": "Nguyen Thanh An",
+      "homepage": "https://github.com/thanhan92f1"
+    }
+  ],
+  "require": {
+    "php": "^8.2",
+    "illuminate/cache": "^11.0 || ^12.0",
+    "illuminate/http": "^11.0 || ^12.0",
+    "illuminate/routing": "^11.0 || ^12.0",
+    "illuminate/support": "^11.0 || ^12.0"
+  },
+  "require-dev": {
+    "larastan/larastan": "^3.0",
+    "laravel/pint": "^1.18",
+    "orchestra/testbench": "^9.0 || ^10.0",
+    "phpstan/phpstan-phpunit": "^2.0",
+    "phpunit/phpunit": "^11.5"
+  },
+  "autoload": {
+    "psr-4": {
+      "LaravelRateLimitHeaders\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "LaravelRateLimitHeaders\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "test": "phpunit",
+    "analyse": "phpstan analyse --memory-limit=1G",
+    "lint": "pint --test",
+    "format": "pint"
+  },
+  "extra": {
+    "laravel": {
+      "providers": [
+        "LaravelRateLimitHeaders\\RateLimitHeadersServiceProvider"
+      ]
+    }
+  },
+  "config": {
+    "sort-packages": true
+  },
+  "minimum-stability": "stable",
+  "prefer-stable": true
+}

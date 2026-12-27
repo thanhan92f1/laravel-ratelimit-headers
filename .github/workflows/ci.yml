@@ -1,0 +1,115 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "wip/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: PHP ${{ matrix.php }} / Laravel ${{ matrix.laravel }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3', '8.4']
+        laravel: ['11', '12']
+        include:
+          - laravel: '11'
+            testbench: '^9.0'
+          - laravel: '12'
+            testbench: '^10.0'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring
+          coverage: none
+          tools: composer:v2
+
+      - name: Install dependencies
+        run: |
+          composer require --dev --no-update "orchestra/testbench:${{ matrix.testbench }}"
+          if [ "${{ matrix.laravel }}" = "11" ]; then
+            # Laravel 11 is past its security-fix window and every 11.x
+            # release carries a Packagist advisory; allow it for testing only.
+            jq '.config.audit["block-insecure"] = false | .config.policy.advisories.block = false' composer.json > composer.tmp
+            mv composer.tmp composer.json
+            export COMPOSER_NO_SECURITY_BLOCKING=1
+          fi
+          composer update --prefer-dist --no-interaction --no-progress
+          composer show laravel/framework | grep -E '^versions'
+
+      - name: PHPUnit
+        run: vendor/bin/phpunit
+
+  static-analysis:
+    name: PHPStan and Pint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring
+          coverage: none
+          tools: composer:v2
+
+      - name: Install dependencies
+        run: composer update --prefer-dist --no-interaction --no-progress
+
+      - name: Validate composer.json
+        run: composer validate --strict --no-check-lock
+
+      - name: PHPStan (level 8, Larastan)
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+
+      - name: Laravel Pint
+        if: success() || failure()
+        run: vendor/bin/pint --test -v
+
+  dist:
+    name: Dist archive contents
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and inspect the archive
+        run: |
+          git archive --format=zip --prefix=pkg/ -o pkg.zip HEAD
+          unzip -Z1 pkg.zip | tee contents.txt
+          for required in pkg/composer.json pkg/LICENSE pkg/README.md pkg/src/RateLimitHeadersServiceProvider.php pkg/config/ratelimit-headers.php; do
+            grep -qx "$required" contents.txt || { echo "missing $required"; exit 1; }
+          done
+          if grep -E '^pkg/(tests|\.github)/|phpunit\.xml\.dist|phpstan\.neon\.dist|pint\.json' contents.txt; then
+            echo "development files leaked into the archive"; exit 1
+          fi
+
+  gitleaks:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run gitleaks
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -sSfL -o gitleaks.tar.gz \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+          ./gitleaks git --no-banner --redact -v .

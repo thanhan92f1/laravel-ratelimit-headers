@@ -60,6 +60,9 @@ a subclass of Laravel's `ThrottleRequests`. Existing routes need no changes:
 Route::middleware('throttle:api')->get('/orders', OrderController::class);
 ```
 
+Each GitHub release also ships a dist zip (built with `git archive`, without
+tests or development files) and a `SHA256SUMS` file.
+
 To publish the configuration file:
 
 ```bash
